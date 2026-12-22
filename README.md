@@ -20,6 +20,8 @@ Dữ liệu nằm trong `data/` và không đưa vào git:
 - `data/tables/<phiên bản>/`: bảng tra; file `data/tables/CURRENT` ghi phiên bản đang phục vụ.
 - `data/event_log/<tên backend>.csv`: log sự kiện, cùng cột với `events.csv` của RetailRocket.
 
+Cả hai cách chạy dưới đây đều cần có sẵn `data/tables`. Máy mới clone về thì chép thư mục này (khoảng 370 MB) từ máy đã có, hoặc làm theo mục "Dựng lại bảng tra".
+
 ## Chạy bằng Docker
 
 nginx chia tải theo `session_id` cho hai backend, mỗi backend tốn khoảng 700 MB RAM.
