@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const NEXT_BLOCK = 'Gợi ý tiếp theo trong phiên của bạn'
+const SIMILAR_BLOCK = 'Sản phẩm có thuộc tính tương đương'
+
+const block = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+
+/** Tên các sản phẩm trong một khối, sau khi khối tải xong. */
+async function itemNames(page: Page, blockName: string): Promise<string[]> {
+  await expect(block(page, blockName)).toHaveAttribute('aria-busy', 'false')
+  await expect(block(page, blockName).locator('.card').first()).toBeVisible()
+  return block(page, blockName).locator('.card-name').allTextContents()
+}
+
+async function openAndAgree(page: Page, path: string): Promise<void> {
+  await page.goto(path)
+  await page.getByRole('button', { name: 'Đồng ý' }).click()
+  await expect(page.getByRole('region', { name: 'Phiên hiện tại' })).toBeVisible()
+}
+
+test('tình huống 1: chọn nhánh danh mục và chỉ hàng còn', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: /^Điện tử/ }).click()
+  await page.getByRole('link', { name: /^Máy tính / }).click()
+  const inStockOnly = page.getByRole('checkbox', { name: 'Chỉ hàng còn' })
+  // Ô này lấy trạng thái từ URL nên chỉ đổi sau khi chuyển trang xong
+  await inStockOnly.click()
+  await expect(inStockOnly).toBeChecked()
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Máy tính')
+  await expect(page).toHaveURL(/category=384.*in_stock=1/)
+  expect((await itemNames(page, 'Sản phẩm')).length).toBe(24)
+  await expect(block(page, 'Sản phẩm').getByText('Hết hàng')).toHaveCount(0)
+})
+
+test('tình huống 2: gợi ý đổi theo từng thao tác trong phiên', async ({ page }) => {
+  await openAndAgree(page, '/')
+  await block(page, 'Sản phẩm').locator('.card', { hasNotText: 'Hết hàng' }).first().click()
+  const strip = page.getByRole('region', { name: 'Phiên hiện tại' })
+  await expect(strip.getByRole('listitem')).toHaveCount(1)
+  const afterFirstView = await itemNames(page, NEXT_BLOCK)
+  await expect(block(page, NEXT_BLOCK).getByText(/\d+\/\d+ phiên tương tự có sản phẩm này/).first()).toBeVisible()
+
+  await block(page, NEXT_BLOCK).locator('.card', { hasNotText: 'Hết hàng' }).first().click()
+  await expect(strip.getByRole('listitem')).toHaveCount(2)
+  const afterSecondView = await itemNames(page, NEXT_BLOCK)
+  expect(afterSecondView).not.toEqual(afterFirstView)
+
+  await page.getByRole('button', { name: 'Thêm vào giỏ' }).click()
+  await expect(strip.getByRole('listitem')).toHaveCount(3)
+  await expect(strip.getByLabel('Thêm vào giỏ')).toHaveCount(1)
+
+  await page.reload()
+  await expect(strip.getByRole('listitem')).toHaveCount(4)
+})
+
+test('tình huống 3: so sánh sản phẩm tương đương kèm giải thích', async ({ page }) => {
+  await openAndAgree(page, '/')
+  await block(page, 'Sản phẩm').locator('.card').nth(2).click()
+  const viewedName = (await page.getByRole('heading', { level: 1 }).textContent()) ?? ''
+
+  const similarNames = await itemNames(page, SIMILAR_BLOCK)
+
+  expect(similarNames).not.toContain(viewedName)
+  await expect(block(page, SIMILAR_BLOCK).getByText(/[Tt]rùng \d+\/\d+ thuộc tính với/)).toHaveCount(similarNames.length)
+  expect(await itemNames(page, NEXT_BLOCK)).not.toContain(viewedName)
+})
+
+test('item lạnh: content-based bọc lót khi không có phiên tương tự', async ({ page, request }) => {
+  const total = ((await (await request.get('/api/items?in_stock_only=true&count=1')).json()) as { total: number }).total
+  const lastPage = (await (await request.get(`/api/items?in_stock_only=true&offset=${total - 1}&count=1`)).json()) as {
+    items: { item_id: number }[]
+  }
+  const coldItemId = lastPage.items[0]?.item_id
+  await openAndAgree(page, `/items/${coldItemId}`)
+
+  await itemNames(page, NEXT_BLOCK)
+
+  await expect(block(page, NEXT_BLOCK).getByText('Theo thuộc tính').first()).toBeVisible()
+  await expect(block(page, NEXT_BLOCK).getByText('Theo phiên')).toHaveCount(0)
+})
+
+test('không đồng ý cá nhân hoá thì không có phiên, chỉ có hàng phổ biến', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Không', exact: true }).click()
+  await block(page, 'Sản phẩm').locator('.card').first().click()
+
+  await itemNames(page, NEXT_BLOCK)
+
+  await expect(block(page, NEXT_BLOCK).getByText('Theo phiên')).toHaveCount(0)
+  await expect(block(page, NEXT_BLOCK).getByText('Phổ biến').first()).toBeVisible()
+  expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain('session_id')
+})
+
+test('phát lại phiên thật và đi hết các bước', async ({ page }) => {
+  await page.goto('/replay')
+  await expect(page.getByText('55,8%')).toBeVisible()
+  const nextStep = page.getByRole('button', { name: 'Bước tiếp' })
+  const player = page.getByRole('region', { name: 'Diễn biến phiên' })
+
+  await page.getByRole('button', { name: 'Phiên khác' }).click()
+  await expect(player.getByRole('status')).toContainText('Khách xem tiếp')
+  const stepCount = Number((await player.getByText(/^Bước 1 \/ \d+$/).textContent())?.split('/')[1])
+  for (let step = 2; step <= stepCount; step++) {
+    await nextStep.click()
+    await expect(player.getByText(`Bước ${step} / ${stepCount}`)).toBeVisible()
+  }
+  await expect(nextStep).toBeDisabled()
+
+  const isHit = (await player.getByRole('status').textContent())?.includes('trúng')
+  await expect(player.locator('.card-highlighted')).toHaveCount(isHit ? 1 : 0)
+})

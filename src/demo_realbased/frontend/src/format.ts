@@ -1,0 +1,10 @@
+const numberFormat = new Intl.NumberFormat('vi-VN')
+const percentFormat = new Intl.NumberFormat('vi-VN', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const decimalFormat = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
+
+export const formatNumber = (value: number) => numberFormat.format(value)
+export const formatPercent = (value: number) => percentFormat.format(value)
+export const formatDecimal = (value: number) => decimalFormat.format(value)
+export const formatDate = (timestamp: number) => dateFormat.format(timestamp)
+export const formatPrice = (price: number | null) => (price === null ? 'Chưa có giá' : numberFormat.format(price))

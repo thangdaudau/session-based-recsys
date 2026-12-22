@@ -1,33 +1,61 @@
-import { useEffect, useState } from 'react'
+import { NavLink, Outlet, Route, Routes } from 'react-router'
+import type { Health } from './api.ts'
+import { ConsentBanner } from './components/ConsentBanner.tsx'
+import { formatDate } from './format.ts'
+import { ItemPage } from './pages/ItemPage.tsx'
+import { ReplayPage } from './pages/ReplayPage.tsx'
+import { ShopPage } from './pages/ShopPage.tsx'
+import { SessionProvider } from './session/SessionProvider.tsx'
+import { useSession } from './session/sessionContext.ts'
+import { useApi } from './useApi.ts'
 
-type ConnectionStatus = 'checking' | 'connected' | 'failed'
-
-const STATUS_MESSAGES: Record<ConnectionStatus, string> = {
-  checking: 'Đang kết nối máy chủ…',
-  connected: 'Đã kết nối máy chủ',
-  failed: 'Không kết nối được máy chủ',
+function PersonalizationToggle() {
+  const { consent, grantConsent, denyConsent } = useSession()
+  const isGranted = consent === 'granted'
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={isGranted} onChange={() => void (isGranted ? denyConsent() : grantConsent())} />
+      Cá nhân hoá
+    </label>
+  )
 }
 
-async function isBackendHealthy(): Promise<boolean> {
-  try {
-    const response = await fetch('/api/health')
-    return response.ok
-  } catch {
-    return false
-  }
+function Layout() {
+  const { data: health } = useApi<Health>('/health')
+  return (
+    <>
+      <header className="header">
+        <span className="brand">Gợi ý theo phiên</span>
+        <nav aria-label="Trang">
+          <NavLink to="/">Cửa hàng</NavLink>
+          <NavLink to="/replay">Phát lại phiên thật</NavLink>
+        </nav>
+        <PersonalizationToggle />
+      </header>
+      <p className="notice">
+        Tên sản phẩm là <strong>giả lập</strong> theo danh mục vì dữ liệu RetailRocket đã mã hoá tên. Giá suy ra từ một thuộc tính
+        số của dữ liệu, không rõ đơn vị tiền.
+        {health && ` Dữ liệu tính đến hết ngày ${formatDate(health.demo_now - 1)}.`}
+      </p>
+      <main>
+        <Outlet />
+      </main>
+      <ConsentBanner />
+    </>
+  )
 }
 
 export default function App() {
-  const [status, setStatus] = useState<ConnectionStatus>('checking')
-
-  useEffect(() => {
-    void isBackendHealthy().then((healthy) => setStatus(healthy ? 'connected' : 'failed'))
-  }, [])
-
   return (
-    <main>
-      <h1>Demo gợi ý theo phiên</h1>
-      <p role="status">{STATUS_MESSAGES[status]}</p>
-    </main>
+    <SessionProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<ShopPage />} />
+          <Route path="items/:itemId" element={<ItemPage />} />
+          <Route path="replay" element={<ReplayPage />} />
+          <Route path="*" element={<p className="message">Không có trang này.</p>} />
+        </Route>
+      </Routes>
+    </SessionProvider>
   )
 }
