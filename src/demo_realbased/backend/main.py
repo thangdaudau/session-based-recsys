@@ -1,17 +1,13 @@
-"""Ứng dụng FastAPI của web demo."""
+"""Điểm khởi động của backend: đọc cấu hình từ biến môi trường."""
 
-from typing import Literal
+import os
+from pathlib import Path
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from demo_realbased.backend.app import create_app
 
-app = FastAPI(title="Demo gợi ý theo phiên")
+PROJECT_FOLDER = Path(__file__).resolve().parents[3]
 
-
-class HealthResponse(BaseModel):
-    status: Literal["ok"]
-
-
-@app.get("/api/health")
-def read_health() -> HealthResponse:
-    return HealthResponse(status="ok")
+app = create_app(
+    data_folder=Path(os.environ.get("DEMO_DATA_FOLDER", PROJECT_FOLDER / "data")),
+    instance=os.environ.get("DEMO_INSTANCE", "backend-1"),
+)
