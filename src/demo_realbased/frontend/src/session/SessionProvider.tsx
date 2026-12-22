@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError, endSession, getJson, postEvent, startSession, type EventName, type SessionEvent } from '../api.ts'
 import { SessionContext, type Consent, type SessionState } from './sessionContext.ts'
 
@@ -15,28 +15,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0)
   const [hasFailed, setHasFailed] = useState(false)
 
-  const refresh = useCallback(async () => {
-    setEvents(await getJson<SessionEvent[]>('/session/events'))
-    setVersion((current) => current + 1)
+  const latestRead = useRef(0)
+
+  /** Đọc lại các thao tác của phiên; câu trả lời về trễ hơn một lần đọc mới hơn thì bỏ. */
+  const readEvents = useCallback(async () => {
+    const thisRead = ++latestRead.current
+    const answer = await getJson<SessionEvent[]>('/session/events')
+    if (thisRead === latestRead.current) setEvents(answer)
   }, [])
 
   useEffect(() => {
     // Mở lại trang giữa phiên thì lấy lại các thao tác đã ghi; máy chủ không trả lời thì từng khối tự báo lỗi
-    getJson<SessionEvent[]>('/session/events').then(setEvents, () => undefined)
-  }, [])
+    readEvents().catch(() => undefined)
+  }, [readEvents])
 
   /** Mọi thao tác đổi phiên đi qua đây: xong thì tải lại phiên, hỏng thì báo cho khách. */
   const changeSession = useCallback(
     async (change: () => Promise<void>) => {
       try {
         await change()
-        await refresh()
+        await readEvents()
+        setVersion((current) => current + 1)
         setHasFailed(false)
       } catch {
         setHasFailed(true)
       }
     },
-    [refresh],
+    [readEvents],
   )
 
   const saveConsent = useCallback((answer: 'granted' | 'denied') => {

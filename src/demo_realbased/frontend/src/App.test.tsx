@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -183,6 +183,29 @@ test('máy chủ chết lúc thêm vào giỏ thì báo là chưa ghi', async ()
   await userEvent.click(await screen.findByRole('button', { name: 'Thêm vào giỏ' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('chưa được ghi')
+})
+
+test('danh sách phiên cũ về trễ không đè lên danh sách mới', async () => {
+  localStorage.setItem('personalization', 'granted')
+  startServer()
+  const answerNow = globalThis.fetch
+  let sendLateAnswer = (_answer: Response) => {}
+  let isFirstRead = true
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+    if (path !== '/api/session/events' || init?.method === 'POST' || !isFirstRead) return answerNow(path, init)
+    isFirstRead = false
+    return new Promise<Response>((resolve) => (sendLateAnswer = resolve))
+  })
+  openPage('/items/1')
+  const strip = await screen.findByRole('region', { name: 'Phiên hiện tại' })
+  expect(await within(strip).findByText('Laptop #1')).toBeInTheDocument()
+
+  await act(async () => {
+    sendLateAnswer(Response.json([]))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
+  expect(within(strip).getByText('Laptop #1')).toBeInTheDocument()
 })
 
 test('phiên dài chỉ hiện các thao tác gần nhất', async () => {
