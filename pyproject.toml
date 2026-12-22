@@ -5,12 +5,16 @@ description = "Web demo gợi ý sản phẩm theo phiên trên dữ liệu Reta
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.168.4",
+    "numpy>=2.5.5",
+    "polars>=2.2.0",
     "uvicorn>=0.58.0",
+    "wsknn>=1.2.3",
 ]
 
 [tool.uv]
 package = false
 link-mode = "copy"
+default-groups = ["dev", "offline"]
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -39,4 +43,9 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "scipy-stubs>=1.18.1.1",
+]
+offline = [
+    "scipy>=1.18.1",
+    "sparse-dot-topn>=1.2.1",
 ]
