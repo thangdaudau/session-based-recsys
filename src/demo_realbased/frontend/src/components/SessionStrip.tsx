@@ -10,10 +10,13 @@ const EVENTS: Record<EventName, { label: string; icon: typeof Eye }> = {
   transaction: { label: 'Mua', icon: CreditCard },
 }
 
+const SHOWN_EVENTS = 12
+
 export function SessionStrip() {
   const { consent, events, restart } = useSession()
   const [inStockOnly] = useInStockOnly()
   if (consent !== 'granted') return null
+  const hiddenCount = Math.max(0, events.length - SHOWN_EVENTS)
   return (
     <section className="strip" aria-label="Phiên hiện tại">
       <h2>Phiên của bạn</h2>
@@ -21,11 +24,12 @@ export function SessionStrip() {
         <p>Chưa có thao tác nào. Bấm vào một sản phẩm để bắt đầu.</p>
       ) : (
         <>
+          {hiddenCount > 0 && <p>… và {hiddenCount} thao tác trước đó</p>}
           <ol>
-            {events.map(({ item, event }, index) => {
+            {events.slice(hiddenCount).map(({ item, event }, index) => {
               const { label, icon: Icon } = EVENTS[event]
               return (
-                <li key={index}>
+                <li key={hiddenCount + index}>
                   <Link to={itemLink(item.item_id, inStockOnly)} className={`step step-${event}`}>
                     <Icon size={14} aria-label={label} />
                     {item.name}

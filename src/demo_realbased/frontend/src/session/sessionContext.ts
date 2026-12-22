@@ -8,6 +8,8 @@ export interface SessionState {
   events: SessionEvent[]
   /** Tăng mỗi khi phiên đổi, để các khối gợi ý biết lúc cần tải lại. */
   version: number
+  /** Thao tác gần nhất không ghi được vì máy chủ không trả lời. */
+  hasFailed: boolean
   grantConsent: () => Promise<void>
   denyConsent: () => Promise<void>
   restart: () => Promise<void>

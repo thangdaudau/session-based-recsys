@@ -137,7 +137,7 @@ test('phát lại phiên: báo thứ hạng khi trúng, báo trượt khi không
       dropped_events: 0,
     }),
   })
-  openPage('/replay')
+  openPage('/replay?step=abc')
 
   expect(await screen.findByText(/trúng, đứng thứ 2/)).toBeInTheDocument()
   expect(screen.getByText('55,8%')).toBeInTheDocument()
@@ -148,6 +148,53 @@ test('phát lại phiên: báo thứ hạng khi trúng, báo trượt khi không
 
   expect(await screen.findByText(/trượt, không có trong 20 gợi ý/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Bước tiếp' })).toBeDisabled()
+})
+
+test.each([
+  ['/?category=abc', 'Không có danh mục này.'],
+  ['/?page=999', 'Trang này không có sản phẩm nào.'],
+])('URL hỏng %s thì báo rõ thay vì để trống', async (path, message) => {
+  stubServer({
+    'GET /api/categories': () => CATEGORIES,
+    'GET /api/items': (url) =>
+      url.searchParams.get('category_id') === 'NaN' ? new Response(null, { status: 422 }) : { items: [], total: 50 },
+    'GET /api/session/events': () => [],
+  })
+  openPage(path)
+
+  expect(await screen.findByText(message)).toBeInTheDocument()
+})
+
+test('số trang và số bước không phải số thì về đầu', async () => {
+  const { calls } = startServer()
+  openPage('/?page=abc')
+
+  expect(await screen.findByRole('link', { name: /Laptop #1/ })).toBeInTheDocument()
+  expect(calls).toContain('GET /api/items?offset=0&count=24')
+})
+
+test('máy chủ chết lúc thêm vào giỏ thì báo là chưa ghi', async () => {
+  localStorage.setItem('personalization', 'granted')
+  const { events } = startServer()
+  openPage('/items/1')
+  await waitFor(() => expect(events).toHaveLength(1))
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Thêm vào giỏ' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('chưa được ghi')
+})
+
+test('phiên dài chỉ hiện các thao tác gần nhất', async () => {
+  localStorage.setItem('personalization', 'granted')
+  const { events } = startServer()
+  for (let itemId = 1; itemId <= 30; itemId++) events.push({ item: makeItem(itemId), event: 'view' })
+  openPage('/')
+
+  const strip = await screen.findByRole('region', { name: 'Phiên hiện tại' })
+  expect(await within(strip).findByText('Laptop #30')).toBeInTheDocument()
+  expect(within(strip).getAllByRole('listitem')).toHaveLength(12)
+  expect(within(strip).getByText(/18 thao tác trước đó/)).toBeInTheDocument()
 })
 
 test('mã sản phẩm không tồn tại thì báo rõ', async () => {

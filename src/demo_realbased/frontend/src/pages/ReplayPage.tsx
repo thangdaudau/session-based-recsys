@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router'
 import type { ReplayOverview, ReplaySession } from '../api.ts'
 import { ItemPicture } from '../components/ItemPicture.tsx'
 import { RecommendationList } from '../components/RecommendationList.tsx'
+import { readCount } from '../filters.ts'
 import { formatDecimal, formatNumber, formatPercent } from '../format.ts'
 import { useApi } from '../useApi.ts'
 
@@ -72,7 +73,7 @@ function ReplayPlayer({ sessionId }: { sessionId: number }) {
   if (session === null) return <p className="message">Đang tải…</p>
 
   const lastStep = session.steps.length - 1
-  const stepIndex = Math.min(Math.max(Number(parameters.get('step') ?? 0), 0), lastStep)
+  const stepIndex = Math.min(readCount(parameters, 'step', 0), lastStep)
   const step = session.steps[stepIndex]
   if (step === undefined) return null
   const goTo = (index: number) => setParameters({ session: String(sessionId), step: String(index) }, { replace: true })

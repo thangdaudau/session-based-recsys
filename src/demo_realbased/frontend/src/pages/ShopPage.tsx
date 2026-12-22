@@ -5,7 +5,7 @@ import { InStockToggle } from '../components/InStockToggle.tsx'
 import { ItemCard } from '../components/ItemCard.tsx'
 import { NextRecommendations } from '../components/NextRecommendations.tsx'
 import { SessionStrip } from '../components/SessionStrip.tsx'
-import { useInStockOnly } from '../filters.ts'
+import { readCount, useInStockOnly } from '../filters.ts'
 import { formatNumber } from '../format.ts'
 import { useSession } from '../session/sessionContext.ts'
 import { useApi } from '../useApi.ts'
@@ -17,7 +17,7 @@ export function ShopPage() {
   const [inStockOnly] = useInStockOnly()
   const { events } = useSession()
   const categoryId = parameters.has('category') ? Number(parameters.get('category')) : null
-  const page = Math.max(1, Number(parameters.get('page') ?? 1))
+  const page = Math.max(1, readCount(parameters, 'page', 1))
 
   const categories = useApi<CategoryNode[]>('/categories')
   const items = useApi<ItemPage>(
@@ -50,8 +50,11 @@ export function ShopPage() {
           </div>
           {items.data && <p className="block-description">{formatNumber(items.data.total)} sản phẩm, xem nhiều nhất đứng trước</p>}
           {items.errorStatus === 0 && <p className="message">Không kết nối được máy chủ.</p>}
-          {items.errorStatus === 404 && <p className="message">Không có danh mục này.</p>}
+          {items.errorStatus !== null && items.errorStatus > 0 && <p className="message">Không có danh mục này.</p>}
           {items.data?.total === 0 && <p className="message">Không có sản phẩm nào còn hàng trong danh mục này.</p>}
+          {items.data !== null && items.data.total > 0 && items.data.items.length === 0 && (
+            <p className="message">Trang này không có sản phẩm nào.</p>
+          )}
           <ul className="grid">
             {items.data?.items.map((item) => (
               <li key={item.item_id}>

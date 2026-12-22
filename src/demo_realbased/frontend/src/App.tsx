@@ -22,6 +22,7 @@ function PersonalizationToggle() {
 
 function Layout() {
   const { data: health } = useApi<Health>('/health')
+  const { hasFailed } = useSession()
   return (
     <>
       <header className="header">
@@ -32,11 +33,16 @@ function Layout() {
         </nav>
         <PersonalizationToggle />
       </header>
-      <p className="notice">
+      <aside className="notice" aria-label="Lưu ý về dữ liệu">
         Tên sản phẩm là <strong>giả lập</strong> theo danh mục vì dữ liệu RetailRocket đã mã hoá tên. Giá suy ra từ một thuộc tính
         số của dữ liệu, không rõ đơn vị tiền.
         {health && ` Dữ liệu tính đến hết ngày ${formatDate(health.demo_now - 1)}.`}
-      </p>
+      </aside>
+      {hasFailed && (
+        <p className="failure" role="alert">
+          Không kết nối được máy chủ, thao tác vừa rồi chưa được ghi. Hãy thử lại.
+        </p>
+      )}
       <main>
         <Outlet />
       </main>

@@ -13,6 +13,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [consent, setConsent] = useState<Consent>(readConsent)
   const [events, setEvents] = useState<SessionEvent[]>([])
   const [version, setVersion] = useState(0)
+  const [hasFailed, setHasFailed] = useState(false)
 
   const refresh = useCallback(async () => {
     setEvents(await getJson<SessionEvent[]>('/session/events'))
@@ -24,45 +25,72 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     getJson<SessionEvent[]>('/session/events').then(setEvents, () => undefined)
   }, [])
 
-  const grantConsent = useCallback(async () => {
-    await startSession()
-    localStorage.setItem(CONSENT_KEY, 'granted')
-    setConsent('granted')
-    await refresh()
-  }, [refresh])
+  /** Mọi thao tác đổi phiên đi qua đây: xong thì tải lại phiên, hỏng thì báo cho khách. */
+  const changeSession = useCallback(
+    async (change: () => Promise<void>) => {
+      try {
+        await change()
+        await refresh()
+        setHasFailed(false)
+      } catch {
+        setHasFailed(true)
+      }
+    },
+    [refresh],
+  )
 
-  const denyConsent = useCallback(async () => {
-    await endSession()
-    localStorage.setItem(CONSENT_KEY, 'denied')
-    setConsent('denied')
-    await refresh()
-  }, [refresh])
+  const saveConsent = useCallback((answer: 'granted' | 'denied') => {
+    localStorage.setItem(CONSENT_KEY, answer)
+    setConsent(answer)
+  }, [])
 
-  const restart = useCallback(async () => {
-    await endSession()
-    await startSession()
-    await refresh()
-  }, [refresh])
+  const grantConsent = useCallback(
+    () =>
+      changeSession(async () => {
+        await startSession()
+        saveConsent('granted')
+      }),
+    [changeSession, saveConsent],
+  )
+
+  const denyConsent = useCallback(
+    () =>
+      changeSession(async () => {
+        await endSession()
+        saveConsent('denied')
+      }),
+    [changeSession, saveConsent],
+  )
+
+  const restart = useCallback(
+    () =>
+      changeSession(async () => {
+        await endSession()
+        await startSession()
+      }),
+    [changeSession],
+  )
 
   const record = useCallback(
     async (itemId: number, event: EventName) => {
       if (consent !== 'granted') return
-      try {
-        await postEvent(itemId, event)
-      } catch (error) {
-        // 409: cookie phiên đã mất, xin phiên mới rồi ghi lại
-        if (!(error instanceof ApiError) || error.status !== 409) throw error
-        await startSession()
-        await postEvent(itemId, event)
-      }
-      await refresh()
+      await changeSession(async () => {
+        try {
+          await postEvent(itemId, event)
+        } catch (error) {
+          // 409: cookie phiên đã mất, xin phiên mới rồi ghi lại
+          if (!(error instanceof ApiError) || error.status !== 409) throw error
+          await startSession()
+          await postEvent(itemId, event)
+        }
+      })
     },
-    [consent, refresh],
+    [consent, changeSession],
   )
 
   const state = useMemo<SessionState>(
-    () => ({ consent, events, version, grantConsent, denyConsent, restart, record }),
-    [consent, events, version, grantConsent, denyConsent, restart, record],
+    () => ({ consent, events, version, hasFailed, grantConsent, denyConsent, restart, record }),
+    [consent, events, version, hasFailed, grantConsent, denyConsent, restart, record],
   )
   return <SessionContext value={state}>{children}</SessionContext>
 }

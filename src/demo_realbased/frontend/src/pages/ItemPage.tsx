@@ -23,8 +23,7 @@ function useRecordedView(itemId: number): boolean {
     // Effect có thể chạy hai lần cho cùng một lần mở trang (StrictMode)
     if (startedVisit.current === visit) return
     startedVisit.current = visit
-    const finish = () => setFinishedVisit(visit)
-    record(itemId, 'view').then(finish, finish)
+    void record(itemId, 'view').then(() => setFinishedVisit(visit))
   }, [itemId, record, visit])
 
   return finishedVisit === visit

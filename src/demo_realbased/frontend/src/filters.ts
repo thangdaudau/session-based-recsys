@@ -27,3 +27,9 @@ export function categoryLink(categoryId: number | null, inStockOnly: boolean): s
   const text = query.toString()
   return text ? `/?${text}` : '/'
 }
+
+/** Số nguyên không âm trên URL; thiếu hoặc không hợp lệ thì lấy giá trị mặc định. */
+export function readCount(parameters: URLSearchParams, name: string, fallback: number): number {
+  const text = parameters.get(name) ?? ''
+  return /^\d+$/.test(text) ? Number(text) : fallback
+}
