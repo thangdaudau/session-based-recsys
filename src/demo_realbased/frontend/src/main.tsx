@@ -9,7 +9,8 @@ if (container === null) throw new Error('index.html thiếu phần tử #root')
 
 createRoot(container).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* Cập nhật URL và trang cùng lúc, để bộ lọc bấm liền sau danh mục không đọc phải URL cũ */}
+    <BrowserRouter useTransitions={false}>
       <App />
     </BrowserRouter>
   </StrictMode>,

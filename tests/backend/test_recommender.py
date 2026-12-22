@@ -76,6 +76,11 @@ def test_empty_session_gets_popular_items(recommender: Recommender) -> None:
     assert ids(recommender.recommend_next([], Filters(excluded_items={14}), count=3)) == [10, 11, 12]
 
 
+def test_items_nobody_viewed_are_not_popular(recommender: Recommender) -> None:
+    # Danh mục 3 còn có item 20, chưa có event nào
+    assert recommender.popular_items(Filters(category_id=3), count=5) == [PopularCandidate(10), PopularCandidate(11)]
+
+
 def test_item_without_any_data_gives_nothing(recommender: Recommender) -> None:
     assert recommender.recommend_next([30], NO_FILTER, count=20) == []
 

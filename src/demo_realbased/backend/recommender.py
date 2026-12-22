@@ -51,8 +51,9 @@ class Recommender:
 
     def popular_items(self, filters: Filters, count: int) -> list[PopularCandidate]:
         """Item có nhiều event nhất trong 38 ngày trước mốc demo."""
-        most_needed = self.items_by_popularity(filters)[: count + len(filters.excluded_items)].tolist()
-        allowed = [item_id for item_id in most_needed if item_id not in filters.excluded_items]
+        item_ids = self.items_by_popularity(filters)[: count + len(filters.excluded_items)]
+        viewed = item_ids[self._items.event_counts[item_ids] > 0].tolist()
+        allowed = [item_id for item_id in viewed if item_id not in filters.excluded_items]
         return [PopularCandidate(item_id) for item_id in allowed[:count]]
 
     def items_by_popularity(self, filters: Filters) -> NDArray[np.int64]:

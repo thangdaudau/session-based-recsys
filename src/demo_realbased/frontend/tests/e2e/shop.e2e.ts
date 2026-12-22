@@ -22,15 +22,24 @@ test('tình huống 1: chọn nhánh danh mục và chỉ hàng còn', async ({ 
   await page.goto('/')
   await page.getByRole('link', { name: /^Điện tử/ }).click()
   await page.getByRole('link', { name: /^Máy tính / }).click()
-  const inStockOnly = page.getByRole('checkbox', { name: 'Chỉ hàng còn' })
-  // Ô này lấy trạng thái từ URL nên chỉ đổi sau khi chuyển trang xong
-  await inStockOnly.click()
-  await expect(inStockOnly).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Chỉ hàng còn' }).check()
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Máy tính')
   await expect(page).toHaveURL(/category=384.*in_stock=1/)
   expect((await itemNames(page, 'Sản phẩm')).length).toBe(24)
   await expect(block(page, 'Sản phẩm').getByText('Hết hàng')).toHaveCount(0)
+})
+
+test('máy chậm: bật bộ lọc ngay sau khi chọn danh mục không làm mất danh mục', async ({ page, context }) => {
+  const browserSession = await context.newCDPSession(page)
+  await browserSession.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  await page.goto('/')
+  await page.getByRole('link', { name: /^Điện tử/ }).click()
+  await page.getByRole('link', { name: /^Máy tính / }).click()
+  await page.getByRole('checkbox', { name: 'Chỉ hàng còn' }).click()
+
+  await expect(page).toHaveURL(/category=384.*in_stock=1/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Máy tính')
 })
 
 test('tình huống 2: gợi ý đổi theo từng thao tác trong phiên', async ({ page }) => {
@@ -98,7 +107,10 @@ test('phát lại phiên thật và đi hết các bước', async ({ page }) =>
   const nextStep = page.getByRole('button', { name: 'Bước tiếp' })
   const player = page.getByRole('region', { name: 'Diễn biến phiên' })
 
+  const picker = page.getByRole('combobox')
+  const firstSession = await picker.inputValue()
   await page.getByRole('button', { name: 'Phiên khác' }).click()
+  await expect(picker).not.toHaveValue(firstSession)
   await expect(player.getByRole('status')).toContainText('Khách xem tiếp')
   const stepCount = Number((await player.getByText(/^Bước 1 \/ \d+$/).textContent())?.split('/')[1])
   for (let step = 2; step <= stepCount; step++) {

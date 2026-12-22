@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!docker
+!src
+**/node_modules
+**/dist
+**/__pycache__

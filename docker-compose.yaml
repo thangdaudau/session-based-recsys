@@ -1,0 +1,39 @@
+# Mô phỏng hệ thống nhiều máy phục vụ: nginx chia tải theo session_id cho hai backend,
+# mỗi backend giữ một bản sao đầy đủ của bảng tra trong RAM.
+x-backend: &backend
+  image: session-demo-backend
+  build:
+    context: .
+    dockerfile: docker/backend.Dockerfile
+  volumes:
+    - ./data/tables:/data/tables:ro
+    - ./data/event_log:/data/event_log
+  healthcheck:
+    test: [CMD, .venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+    interval: 5s
+    timeout: 3s
+    start_period: 60s
+
+services:
+  backend-1:
+    <<: *backend
+    environment:
+      DEMO_INSTANCE: backend-1
+
+  backend-2:
+    <<: *backend
+    environment:
+      DEMO_INSTANCE: backend-2
+
+  web:
+    image: session-demo-web
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
