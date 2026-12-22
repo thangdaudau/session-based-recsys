@@ -123,6 +123,36 @@ test('không đồng ý cá nhân hoá thì không có phiên, chỉ có hàng p
   expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain('session_id')
 })
 
+test('mở lại trình duyệt: cookie phiên đã mất thì tự có phiên mới, không hỏi lại', async ({ page, context }) => {
+  await openAndAgree(page, '/items/461686')
+  const strip = page.getByRole('region', { name: 'Phiên hiện tại' })
+  await expect(strip.getByRole('listitem')).toHaveCount(1)
+  await context.clearCookies()
+
+  await page.goto('/items/219512')
+
+  await expect(strip.getByRole('listitem')).toHaveCount(1)
+  await expect(strip.getByRole('listitem')).toContainText('#219512')
+  await expect(page.getByRole('button', { name: 'Đồng ý' })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('phiên hết hạn khi trang đang mở: thao tác kế tiếp mở đầu phiên mới', async ({ page }) => {
+  await openAndAgree(page, '/items/461686')
+  const strip = page.getByRole('region', { name: 'Phiên hiện tại' })
+  await expect(strip.getByRole('listitem')).toHaveCount(1)
+  // Máy chủ xoá trạng thái phiên còn cookie giữ nguyên, giống lúc quá 30 phút không thao tác
+  const cookie = (await page.context().cookies()).find(({ name }) => name === 'session_id')
+  await page.request.delete('/api/session')
+  if (cookie !== undefined) await page.context().addCookies([cookie])
+
+  await page.getByRole('button', { name: 'Thêm vào giỏ' }).click()
+
+  await expect(strip.getByLabel('Thêm vào giỏ')).toHaveCount(1)
+  await expect(strip.getByRole('listitem')).toHaveCount(1)
+  await itemNames(page, NEXT_BLOCK)
+})
+
 test('phát lại phiên thật và đi hết các bước', async ({ page }) => {
   await page.goto('/replay')
   await expect(page.getByText('55,8%')).toBeVisible()
