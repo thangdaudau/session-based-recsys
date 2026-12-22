@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+dist/
+
+# Dữ liệu và kết quả tải về
+data/
+kaggle_out/
+
+# Cấu hình riêng của từng máy
+.claude/
+.obsidian/
