@@ -1,4 +1,5 @@
-import { NavLink, Outlet, Route, Routes } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, Route, Routes, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import type { Health } from './api.ts'
 import { ConsentBanner } from './components/ConsentBanner.tsx'
 import { formatDate } from './format.ts'
@@ -20,7 +21,23 @@ function PersonalizationToggle() {
   )
 }
 
+/** Mở trang, danh mục hoặc sản phẩm khác thì về đầu trang; nút Back của trình duyệt thì để trình duyệt lo. */
+function useScrollToTop() {
+  const { pathname } = useLocation()
+  const [parameters] = useSearchParams()
+  const navigationType = useNavigationType()
+  const place = [pathname, parameters.get('category'), parameters.get('page')].join('|')
+  const previousPlace = useRef(place)
+
+  useEffect(() => {
+    if (previousPlace.current === place) return
+    previousPlace.current = place
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [place, navigationType])
+}
+
 function Layout() {
+  useScrollToTop()
   const { data: health } = useApi<Health>('/health')
   const { hasFailed } = useSession()
   return (

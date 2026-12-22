@@ -42,6 +42,28 @@ test('máy chậm: bật bộ lọc ngay sau khi chọn danh mục không làm m
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Máy tính')
 })
 
+test('sang trang hoặc đổi danh mục thì về đầu trang, bật bộ lọc thì giữ nguyên chỗ đang xem', async ({ page }) => {
+  const scrollTop = () => page.evaluate(() => Math.round(window.scrollY))
+  const scrollTo = (top: number) => page.evaluate((target) => window.scrollTo(0, target), top)
+  await page.goto('/')
+  await itemNames(page, 'Sản phẩm')
+
+  await page.getByRole('link', { name: 'Trang sau' }).click()
+  await expect(page.getByText(/^Trang 2 \//)).toBeVisible()
+  await expect.poll(scrollTop).toBe(0)
+
+  await scrollTo(300)
+  await page.getByRole('link', { name: /^Thời trang/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thời trang')
+  await expect.poll(scrollTop).toBe(0)
+
+  await scrollTo(300)
+  await page.getByRole('checkbox', { name: 'Chỉ hàng còn' }).evaluate((toggle: HTMLInputElement) => toggle.click())
+  await expect(page).toHaveURL(/in_stock=1/)
+  await itemNames(page, 'Sản phẩm')
+  expect(await scrollTop()).toBe(300)
+})
+
 test('tình huống 2: gợi ý đổi theo từng thao tác trong phiên', async ({ page }) => {
   await openAndAgree(page, '/')
   await block(page, 'Sản phẩm').locator('.card', { hasNotText: 'Hết hàng' }).first().click()

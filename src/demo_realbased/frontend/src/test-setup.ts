@@ -6,3 +6,6 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
+
+// jsdom không cuộn được trang
+window.scrollTo = () => {}
