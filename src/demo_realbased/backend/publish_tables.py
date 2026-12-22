@@ -11,7 +11,7 @@ from pathlib import Path
 
 from demo_realbased.backend.replay import Replay, ReplayMetrics
 from demo_realbased.backend.session_model import SessionModel
-from demo_realbased.backend.tables import load_sessions
+from demo_realbased.backend.tables import load_tables
 
 METRICS_FILE = "replay_metrics.json"
 
@@ -39,9 +39,9 @@ def main() -> int:
     tables_folder: Path = arguments.data_folder / "tables"
     version: str = arguments.version
 
-    train_sessions = load_sessions(tables_folder / version / "train_sessions.parquet")
-    test_sessions = load_sessions(tables_folder / version / "test_sessions.parquet")
-    replay = Replay(SessionModel(train_sessions), train_sessions, test_sessions)
+    # Nạp đủ mọi bảng như backend: thiếu bảng nào thì dừng ở đây, trước khi đổi phiên bản
+    tables = load_tables(tables_folder / version)
+    replay = Replay(SessionModel(tables.train_sessions), tables.train_sessions, tables.test_sessions)
     metrics = replay.evaluate(replay.session_ids)
     print(f"Backend:  {metrics}\nNotebook: {NOTEBOOK_METRICS}")
     if not matches_notebook(metrics):
