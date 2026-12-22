@@ -174,3 +174,22 @@ test('phát lại phiên thật và đi hết các bước', async ({ page }) =>
   const isHit = (await player.getByRole('status').textContent())?.includes('trúng')
   await expect(player.locator('.card-highlighted')).toHaveCount(isHit ? 1 : 0)
 })
+
+test('phát lại phiên dài: dải thao tác cuộn theo bước đang xem, trang không bị giật', async ({ page }) => {
+  await page.goto('/replay?session=1244944&step=20')
+  // Khung hỏi đồng ý che nút thì Playwright sẽ tự cuộn trang để bấm
+  await page.getByRole('button', { name: 'Không', exact: true }).click()
+  const player = page.getByRole('region', { name: 'Diễn biến phiên' })
+  const nextItem = player.locator('.timeline-next')
+  await expect(nextItem).toBeInViewport({ ratio: 0.9 })
+
+  await player.getByRole('button', { name: 'Bước tiếp' }).scrollIntoViewIfNeeded()
+  const pagePosition = await page.evaluate(() => window.scrollY)
+  for (let step = 22; step <= 30; step++) {
+    await player.getByRole('button', { name: 'Bước tiếp' }).click()
+    await expect(player.getByText(`Bước ${step} / 49`)).toBeVisible()
+  }
+
+  await expect(nextItem).toBeInViewport({ ratio: 0.5 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(pagePosition)
+})

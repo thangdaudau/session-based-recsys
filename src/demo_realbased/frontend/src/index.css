@@ -497,6 +497,8 @@ select {
 }
 
 .timeline {
+  /* Mốc để đo vị trí của từng ô khi cuộn */
+  position: relative;
   display: flex;
   gap: 0.75rem;
   margin-bottom: 1rem;
@@ -517,6 +519,10 @@ select {
 
 .timeline .picture {
   margin-bottom: 0.35rem;
+}
+
+.timeline + .hint {
+  margin-bottom: 0.75rem;
 }
 
 .timeline-next {

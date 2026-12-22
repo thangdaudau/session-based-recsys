@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
-import type { ReplayOverview, ReplaySession } from '../api.ts'
+import type { Item, ReplayOverview, ReplaySession } from '../api.ts'
 import { ItemPicture } from '../components/ItemPicture.tsx'
 import { RecommendationList } from '../components/RecommendationList.tsx'
 import { readCount } from '../filters.ts'
@@ -82,17 +83,7 @@ function ReplayPlayer({ sessionId }: { sessionId: number }) {
 
   return (
     <section aria-label="Diễn biến phiên">
-      <ol className="timeline">
-        {session.items.map((item, index) => {
-          const state = index <= stepIndex ? 'seen' : index === stepIndex + 1 ? 'next' : 'later'
-          return (
-            <li key={index} className={`timeline-${state}`}>
-              <ItemPicture rootCategoryId={item.root_category_id} />
-              <span>{state === 'later' ? '?' : item.name}</span>
-            </li>
-          )
-        })}
-      </ol>
+      <Timeline items={session.items} stepIndex={stepIndex} />
       {session.dropped_events > 0 && (
         <p className="hint">
           Đã bỏ {session.dropped_events} thao tác trên sản phẩm chưa từng xuất hiện trong dữ liệu huấn luyện, giống lúc đánh giá.
@@ -123,5 +114,31 @@ function ReplayPlayer({ sessionId }: { sessionId: number }) {
         <RecommendationList recommendations={step.recommendations} showRank highlightedItemId={step.next_item.item_id} />
       )}
     </section>
+  )
+}
+
+/** Các sản phẩm của phiên theo thứ tự xem; tự cuộn ngang để ô khách xem tiếp nằm giữa dải. */
+function Timeline({ items, stepIndex }: { items: Item[]; stepIndex: number }) {
+  const list = useRef<HTMLOListElement>(null)
+  const nextItem = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    if (list.current === null || nextItem.current === null) return
+    const { offsetLeft, offsetWidth } = nextItem.current
+    list.current.scrollLeft = offsetLeft - (list.current.clientWidth - offsetWidth) / 2
+  }, [stepIndex])
+
+  return (
+    <ol className="timeline" ref={list}>
+      {items.map((item, index) => {
+        const state = index <= stepIndex ? 'seen' : index === stepIndex + 1 ? 'next' : 'later'
+        return (
+          <li key={index} className={`timeline-${state}`} ref={state === 'next' ? nextItem : null}>
+            <ItemPicture rootCategoryId={item.root_category_id} />
+            <span>{state === 'later' ? '?' : item.name}</span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
